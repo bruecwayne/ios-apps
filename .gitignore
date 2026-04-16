@@ -1,0 +1,13 @@
+.DS_Store
+build/
+DerivedData/
+*.xcuserstate
+*.xcuserdatad/
+xcuserdata/
+*.xcworkspace/xcuserdata/
+Pods/
+.swiftpm/
+
+# Secrets
+GoogleService-Info.plist
+AgoraAppId.plist

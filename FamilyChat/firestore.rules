@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isApprovedMember(familyId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    function isAdmin(familyId) {
+      return isApprovedMember(familyId) &&
+        get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    match /families/{familyId} {
+      allow read: if isApprovedMember(familyId) || isAdmin(familyId);
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin(familyId);
+
+      match /members/{uid} {
+        // Any signed-in user can create their own pending request.
+        allow create: if isSignedIn() && request.auth.uid == uid
+                      && request.resource.data.status == 'pending';
+        allow read: if isApprovedMember(familyId) || request.auth.uid == uid;
+        // Only admins can approve/reject/change role.
+        allow update, delete: if isAdmin(familyId);
+      }
+
+      match /messages/{msgId} {
+        allow read, create: if isApprovedMember(familyId)
+                            && request.resource.data.senderId == request.auth.uid;
+        allow update, delete: if isAdmin(familyId);
+      }
+    }
+  }
+}
